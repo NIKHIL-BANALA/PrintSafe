@@ -1,4 +1,4 @@
-# PrintSafe | Secure Anonymous Cloud Printing
+# PrintSafe-Client | Secure Anonymous Cloud File Upload for Printing
 
 [![Live Demo](https://img.shields.io/badge/Live-Demo-brightgreen?style=for-the-badge&logo=render)](https://printsafe-client.onrender.com/)
 [![Tech Stack - Flask](https://img.shields.io/badge/Backend-Flask-000000?style=for-the-badge&logo=flask)](https://flask.palletsprojects.com/)
