@@ -1,5 +1,1 @@
-cloudinary.config(
-    cloud_name="dc87alwzg",
-    api_key="481195354335863",
-    api_secret="neOPuKC4WM1-uk_O_WUc0r2Q98c"
-)
+
