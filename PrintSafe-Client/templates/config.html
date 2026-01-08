@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrintSafe | Configure Job</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://upload-widget.cloudinary.com/global/all.js" type="text/javascript"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:wght@300;400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+/* Your existing styles unchanged */
+body { background-color: #EFEAE3; position: relative; overflow-x: hidden; }
+body::before { content: ''; position: fixed; top:0; left:0; width:100%; height:100%; z-index:-1;
+  background: linear-gradient(to right, #bdbdbd 1px, transparent 1px),
+              linear-gradient(to bottom, #bdbdbd 1px, transparent 1px);
+  background-size: 60px 60px; filter: blur(4px); opacity: 0.8; }
+
+.file-card { background: rgba(255,255,255,0.7); backdrop-filter: blur(12px); border:1px solid rgba(255,255,255,0.5); box-shadow:0 4px 20px 0 rgba(0,0,0,0.08); border-radius:12px; overflow:hidden; transition: all 0.4s ease-out; display:flex; flex-direction:column;}
+.card-thumbnail { flex-basis:35%; min-height:150px; background-color: rgba(240,240,240,0.5); display:flex; align-items:center; justify-content:center; padding:1rem;}
+.card-config { flex-basis:65%; padding:1.5rem; display:flex; flex-direction:column;}
+@media (min-width:768px){.file-card{flex-direction:row;min-height:250px;}.card-thumbnail{border-right:1px solid rgba(220,220,220,0.7);min-height:auto;}.card-config{justify-content:space-between;}}
+
+.radio-container{display:flex; gap:0.5rem; margin-top:0.5rem;}
+.radio-option{flex:1;}
+.radio-label{display:block; padding:0.75rem 0.5rem; text-align:center; border:1px solid #9B9B9B; border-radius:6px; cursor:pointer; transition:all 0.2s ease; font-weight:600;}
+.radio-input:checked + .radio-label{background-color:#222222; color:#EFEAE3; border-color:#222222; border: 3px solid black;}
+.radio-input:disabled + .radio-label{opacity:0.5; cursor:not-allowed; background-color:#f0f0f0; color:#9B9B9B;}
+/* ---------------------------------------------------- */
+/* 3. INPUTS, RADIOS, AND BUTTONS */
+/* ---------------------------------------------------- */
+
+/* Radio Groups (B/W, Duplex) */
+
+/* No further changes needed. The provided HTML structure correctly applies this checked style
+   to the B&W and Simplex options:
+
+   <input type="radio" ... value="b&w" ... checked ...>
+   <input type="radio" ... value="one-sided" ... checked ...> 
+*/
+.input-copies{width:100%; padding:0.5rem; border:1px solid #9B9B9B; border-radius:6px; text-align:center; font-weight:600;}
+.btn-base{padding:8px 12px; font-size:0.8rem; border-radius:6px; transition:all 0.3s ease; text-transform:uppercase; font-weight:700;}
+.btn-apply{background-color:transparent;color:#222222;border:2px solid #222222;}
+.btn-apply:hover{background-color:#222222;color:#EFEAE3;}
+.btn-delete{background-color:#dc3545;color:white;border:2px solid #dc3545;}
+.btn-delete:hover{background-color:#c82333;}
+.btn-final{background-color:#222222;color:#EFEAE3;border:2px solid #222222;padding:1.25rem;font-size:1.1rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;}
+.btn-final:hover{background-color:#000000;box-shadow:0 4px 15px rgba(0,0,0,0.4);}
+.deleted-card{opacity:0; transform:scale(0.9) translateY(-20px); margin-bottom:-200px; pointer-events:none; height:0;}
+</style>
+</head>
+<body class="bg-classic-cream text-classic-dark min-h-screen font-body antialiased">
+
+<div class="container mx-auto p-4 md:p-8">
+
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+    <h1 class="text-4xl font-display font-light mb-4 md:mb-0">Configure Print Job</h1>
+    <button id="upload-more-btn" class="btn-base bg-classic-dark text-classic-cream p-3 px-6 border border-black hover:bg-black hover:text-white">
+        <span class="flex items-center space-x-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 11.586V3a1 1 0 112 0v8.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/>
+            </svg>
+            Upload More Files
+        </span>
+    </button>
+</div>
+
+<div id="file-cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+<div class="w-full mt-10 p-4 sticky bottom-0 bg-classic-cream/90 backdrop-blur-sm z-10 rounded-t-lg shadow-2xl border-t border-classic-border">
+    <button id="confirm-print-btn" class="btn-final w-full rounded-lg">Finalize & Get Price</button>
+</div>
+</div>
+
+<script>
+const SHOP_ID = "{{ shop_id | default('shop123') }}";
+const USER_TOKEN = "{{ user_token | default('user_abc_token') }}";
+const COLOR_CAPABLE = String("{{ color_capable | default('true') }}").toLowerCase() === 'true';
+const DUPLEX_CAPABLE = String("{{ duplex_capable | default('true') }}").toLowerCase() === 'true';
+const initialFiles = {{ files | tojson | safe }};
+const CLOUD_NAME = "dc87alwzg";
+const UPLOAD_PRESET = "config_upload_preset";
+const fileContainer = document.getElementById('file-cards-container');
+const DOCUMENT_FORMATS = ['pdf','doc','docx','ppt','pptx','xls','xlsx'];
+
+// 🔹 Track uploads added from "Upload More"
+let dynamicUploads = [];
+
+// --- Helper: thumbnail ---
+function getThumbnailUrl(publicId, format, pages = 1) {
+    const ext = format.toLowerCase();
+    const CLOUD_NAME = "dc87alwzg"; 
+    const imageTransform = 'w_200,h_250,c_fill/f_auto,q_auto';
+    const DOCUMENT_FORMATS = ['pdf','doc','docx','ppt','pptx','xlsx','xls'];
+    const IMAGE_FORMATS = ['jpg','jpeg','png','gif','webp']; 
+
+    if (DOCUMENT_FORMATS.includes(ext)) {
+        return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/pg_1,${imageTransform}/${publicId}.jpg`;
+    } else if (IMAGE_FORMATS.includes(ext)) {
+        return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/${imageTransform}/${publicId}.${ext}`;
+    } else {
+        return `https://via.placeholder.com/150x200?text=${encodeURIComponent(ext.toUpperCase()+':'+pages)}`;
+    }
+}
+
+// --- Render File Card ---
+function renderFileCard(file) {
+    const pages = file.pages || 1;
+    const isDocument = DOCUMENT_FORMATS.includes(file.format.toLowerCase());
+    const card = document.createElement('div');
+    card.className = 'file-card';
+    card.setAttribute('data-public-id', file.public_id);
+    card.dataset.pages = pages;
+
+    const thumbnailUrl = getThumbnailUrl(file.public_id, file.format);
+
+    card.innerHTML = `
+        <div class="card-thumbnail">
+            <img src="${thumbnailUrl}" alt="${file.filename}" 
+                 class="w-auto h-auto max-w-full max-h-full shadow-md border border-gray-300 rounded-sm"
+                 onerror="this.onerror=null;this.src='https://via.placeholder.com/150x200?text=${file.format.toUpperCase()}';">
+        </div>
+        <div class="card-config">
+            <div class="flex flex-col mb-4">
+                <label class="font-bold text-sm text-classic-dark/70 uppercase">File Name:</label>
+                <p class="truncate text-base font-semibold">${file.filename}</p>
+                <p class="text-xs text-gray-500">${pages} page${pages!==1?'s':''}</p>
+            </div>
+
+            <div class="config-group mb-4">
+                <label class="text-xs uppercase text-classic-dark/70 font-semibold mb-1 block">Copies:</label>
+                <input type="number" id="copies-${file.public_id}" name="copies" value="1" min="1" class="input-copies">
+            </div>
+
+            <div class="config-group mb-4">
+                <label class="text-xs uppercase text-classic-dark/70 font-semibold block">Color Mode:</label>
+                <div class="radio-container">
+                    <span class="radio-option">
+                        <input type="radio" name="color_bw_${file.public_id}" id="color-${file.public_id}" value="color" class="radio-input sr-only" ${COLOR_CAPABLE?'':'disabled'}>
+                        <label for="color-${file.public_id}" class="radio-label">Color</label>
+                    </span>
+                    <span class="radio-option">
+                        <input type="radio" name="color_bw_${file.public_id}" id="bw-${file.public_id}" value="b&w" class="radio-input sr-only" checked ${COLOR_CAPABLE?'':'disabled'}>
+                        <label for="bw-${file.public_id}" class="radio-label">B&W</label>
+                    </span>
+                </div>
+            </div>
+
+            <div class="config-group mb-4">
+                <label class="text-xs uppercase text-classic-dark/70 font-semibold block">Duplex Mode:</label>
+                <div class="radio-container">
+                    <span class="radio-option">
+                        <input type="radio" name="side_duplex_${file.public_id}" id="one-sided-${file.public_id}" value="one-sided" class="radio-input sr-only" checked ${DUPLEX_CAPABLE?'':'disabled'}>
+                        <label for="one-sided-${file.public_id}" class="radio-label">Simplex</label>
+                    </span>
+                    <span class="radio-option">
+                        <input type="radio" name="side_duplex_${file.public_id}" id="duplex-${file.public_id}" value="duplex" class="radio-input sr-only" ${DUPLEX_CAPABLE?'':'disabled'}>
+                        <label for="duplex-${file.public_id}" class="radio-label">Duplex</label>
+                    </span>
+                </div>
+            </div>
+
+            <div class="card-actions mt-auto pt-2 flex space-x-2">
+                <button class="btn-base btn-apply flex-1 apply-to-all-btn">Apply to All</button>
+                <button class="btn-base btn-delete flex-1 delete-btn">Delete</button>
+            </div>
+        </div>
+    `;
+    fileContainer.appendChild(card);
+}
+
+// --- Apply to All ---
+function applyToAll(card){
+    const copies = card.querySelector('input[name="copies"]').value;
+    const colorMode = card.querySelector('input[name^="color_bw_"]:checked').value;
+    const duplexMode = card.querySelector('input[name^="side_duplex_"]:checked').value;
+    document.querySelectorAll('.file-card').forEach(other=>{
+        if(other!==card){
+            other.querySelector('input[name="copies"]').value=copies;
+            other.querySelector(`input[name^="color_bw_"][value="${colorMode}"]`).checked=true;
+            other.querySelector(`input[name^="side_duplex_"][value="${duplexMode}"]`).checked=true;
+        }
+    });
+    alert('Configuration applied to all other files.');
+}
+
+// --- Confirm Print ---
+async function confirmToPrint() {
+    const cards = document.querySelectorAll('.file-card');
+    if (!cards.length) {
+        alert('Please upload at least one file!');
+        return;
+    }
+
+    // Loader
+    let loader = document.createElement('div');
+    loader.id='checkout-loader';
+    loader.innerHTML=`
+      <div style="position:fixed;inset:0;background:rgba(255,255,255,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;font-family:Inter;color:#1e40af;">
+        <div style="width:48px;height:48px;border:4px solid #e2e8f0;border-top:4px solid #2563eb;border-radius:50%;animation:spin 1s linear infinite;"></div>
+        <p id="loader-text" style="margin-top:1rem;">Calculating total & fetching payment details...</p>
+      </div>
+      <style>@keyframes spin{to{transform:rotate(360deg);}}</style>`;
+    document.body.appendChild(loader);
+
+    const printConfig = Array.from(cards).map(card=>{
+        const publicId = card.getAttribute('data-public-id');
+        const copies = parseInt(card.querySelector('input[name="copies"]').value,10);
+        const colorMode = card.querySelector(`input[name^="color_bw_"]:checked`).value;
+        const duplexMode = card.querySelector(`input[name^="side_duplex_"]:checked`).value;
+        const pages = parseInt(card.dataset.pages || 1,10);
+
+        // ✅ Include both backend + new uploads
+        const allFiles = [...initialFiles, ...dynamicUploads];
+        const fileData = allFiles.find(f => f.public_id === publicId);
+        const url = fileData ? fileData.url : null;
+
+        return {
+            public_id: publicId,
+            url,
+            copies,
+            color: colorMode === 'color',
+            duplex: duplexMode === 'duplex',
+            pages
+        };
+    });
+
+    const finalPayload = { shop_id: SHOP_ID, user_token: USER_TOKEN, print_config: printConfig };
+    console.log(finalPayload);
+
+    try {
+        const res = await fetch(`/checkout/${SHOP_ID}`, {
+            method: "POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify(finalPayload)
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            document.getElementById("loader-text").textContent = "Redirecting to secure payment...";
+            sessionStorage.setItem('paymentData', JSON.stringify(data));
+            setTimeout(()=>window.location.href=`/payment/${SHOP_ID}`,800);
+        } else {
+            document.body.removeChild(loader);
+            alert(data.message || "Something went wrong while calculating total.");
+        }
+    } catch(err) {
+        console.error('Checkout error:', err);
+        document.body.removeChild(loader);
+        alert('Checkout service unavailable! Please try again.');
+    }
+}
+
+// --- Initialization ---
+document.addEventListener('DOMContentLoaded', ()=>{
+    if (Array.isArray(initialFiles) && initialFiles.length) initialFiles.forEach(renderFileCard);
+
+    fileContainer.addEventListener('click', e=>{
+        const card = e.target.closest('.file-card');
+        if (!card) return;
+
+        if (e.target.classList.contains('delete-btn')) {
+            if (confirm('Delete this file from cloud?')) {
+                const publicId = card.getAttribute('data-public-id');
+                fetch('/delete_file', {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({public_id:publicId})
+                })
+                .then(r=>r.json())
+                .then(d=>{
+                    if(d.success){card.classList.add('deleted-card');setTimeout(()=>card.remove(),400);}
+                    else alert('Failed to delete: '+d.message);
+                })
+                .catch(err=>{console.error('Delete error',err);alert('Network error deleting file');});
+            }
+        } else if (e.target.classList.contains('apply-to-all-btn')) {
+            applyToAll(card);
+        }
+    });
+
+    document.getElementById('confirm-print-btn').addEventListener('click', confirmToPrint);
+
+    document.getElementById('upload-more-btn').addEventListener('click', async ()=>{
+        const input=document.createElement("input");
+        input.type="file";
+        input.multiple=true;
+        input.accept=".pdf,.jpg,.jpeg,.png,.docx,.pptx,.xlsx";
+        input.onchange=async e=>{
+            const files=Array.from(e.target.files);
+            if(!files.length)return;
+            for(const file of files){
+                let pages=1;
+                try{
+                    const type=file.type;
+                    if(type.startsWith("image/"))pages=1;
+                    else if(type==="application/pdf"){
+                        const buf=await file.arrayBuffer();
+                        const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+                        pages=pdf.numPages;
+                    }
+                }catch(err){console.warn("Page detection failed:",err);pages=1;}
+
+                const formData=new FormData();
+                formData.append("file",file);
+                formData.append("upload_preset",UPLOAD_PRESET);
+            
+                formData.append("folder",`config_uploads/${SHOP_ID}/${USER_TOKEN}`);
+                formData.append("context",`pages=${pages}`);
+
+                try{
+                    const res=await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/auto/upload`,{method:"POST",body:formData});
+                    const data=await res.json();
+                    if(data.public_id){
+                        const newFile={
+                            public_id:data.public_id,
+                            url:data.secure_url,
+                            filename:file.name,
+                            format:file.name.split('.').pop(),
+                            pages
+                        };
+                        renderFileCard(newFile);
+                        dynamicUploads.push(newFile); // ✅ Track
+                        console.log('Newly uploaded file:',newFile);
+                    } else {
+                        alert(`Upload failed for ${file.name}`);
+                    }
+                }catch(err){console.error("Upload error:",err);alert(`Network error uploading ${file.name}`);}
+            }
+        };
+        input.click();
+    });
+});
+</script>
+
+
+</body>
+</html>

@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrintSafe | Shop Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant:wght@300;400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Custom Tailwind Configuration (Theme Colors) */
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'classic-cream': '#EFEAE3', 
+                        'classic-dark': '#222222', 
+                        'classic-border': '#9B9B9B', 
+                        'classic-accent': '#A58A59', 
+                    },
+                    fontFamily: {
+                        'display': ['"Cormorant"', 'serif'], 
+                        'body': ['"Inter"', 'sans-serif'], 
+                    },
+                }
+            }
+        }
+    </style>
+
+    <style>
+
+
+/* Hides the actual checkbox */
+    .standalone-toggle-input { 
+        position: absolute; 
+        opacity: 0; 
+        width: 0; 
+        height: 0; 
+    }
+    
+    /* The track (background) */
+    .standalone-toggle-track { 
+        background-color: #9B9B9B; /* OFF color (grey) */
+        transition: background-color 0.4s; 
+        cursor: pointer; 
+        border-radius: 9999px;
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        width: 48px;  /* w-12 */
+        height: 24px; /* h-6 */
+        position: relative;
+    }
+    
+    /* The dot (circle) */
+    .standalone-toggle-dot {
+        transition: transform 0.4s;
+        transform: translateX(4px); /* Start position (left) */
+        background-color: white;
+        border-radius: 50%;
+        width: 16px;  /* w-4 */
+        height: 16px; /* h-4 */
+        position: absolute;
+        top: 4px;
+        left: 0;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    
+    /* --- "ON" State --- */
+    
+    /* When checked, change track to black */
+    .standalone-toggle-input:checked + .standalone-toggle-track { 
+        background-color: #000000; /* ON color (black) */
+    }
+    
+    /* When checked, move the dot to the right */
+    .standalone-toggle-input:checked + .standalone-toggle-track .standalone-toggle-dot {
+        transform: translateX(28px); /* End position (right) */
+    }
+        /* ---------------------------------------------------- */
+        /* 1. BACKGROUND & LAYOUT */
+        /* ---------------------------------------------------- */
+        body { background-color: #f8f8f8; position: relative; overflow-x: hidden; }
+        
+        body::before {
+            content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
+            background: linear-gradient(to right, #bdbdbd 1px, transparent 1px),
+                        linear-gradient(to bottom, #bdbdbd 1px, transparent 1px);
+            background-size: 60px 60px; 
+            filter: blur(4px); 
+            opacity: 0.8; 
+        }
+
+        /* Nav Bar: Must be completely transparent (CRITICAL FIX) */
+        .transparent-nav {
+            background-color: rgba(255, 255, 255, 0.7) !important; /* Slight opacity for border visibility */
+            backdrop-filter: blur(4px) !important; /* Keep a minimal blur */
+        }
+        .navbar-border {
+             border-color: #e0e0e0; /* Use a very light border */
+        }
+
+        /* ---------------------------------------------------- */
+        /* 2. TOGGLE SWITCH ANIMATION (CRITICAL FIX) */
+        /* ---------------------------------------------------- */
+        .toggle-checkbox { position: absolute; opacity: 0; width: 0; height: 0; }
+        .toggle-track { background-color: #9B9B9B; transition: background-color 0.4s; cursor: pointer; }
+        
+        /* The dot's positioning is key */
+        .dot {
+            transition: transform 0.4s;
+            transform: translateX(0.25rem); /* Start position */
+            position: absolute; /* Added to dot style in HTML for reliability */
+        }
+        
+        /* State when CHECKED */
+        .toggle-checkbox:checked + .toggle-track { background-color: #000000; }
+        .toggle-checkbox:checked + .toggle-track .dot {
+            transform: translateX(1.6rem); /* End position */
+        }
+
+
+        /* ---------------------------------------------------- */
+        /* 3. CARD & INPUT STYLING (Maintained) */
+        /* ---------------------------------------------------- */
+        .price-card {
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px); border-radius: 12px;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+        .price-input {
+            border: 1px solid #e0e0e0; background-color: #f9f9f9; transition: all 0.2s ease;padding: 8px 12px;
+        }
+        .price-input:read-only {
+    border-style: dashed; 
+    border-color: #f0f0f0; 
+    background-color: transparent; 
+    color: #222222; 
+    font-weight: 600;
+    padding-left: 12px;
+}
+        .price-input:focus:enabled {
+            border-color: #000000; box-shadow: 0 0 0 1px #161107; background-color: #ffffff;
+        }
+        .printer-card {
+            background-color: #ffffff; border: 1px solid #e0e0e0; transition: all 0.3s ease; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+        .printer-card.is-moving {
+             border-color: #2e2d2d; box-shadow: 0 0 0 2px #130e04; transform: scale(0.98);
+        }
+        .printer-list-container {
+            min-height: 40vh; max-height: 55vh; background-color: rgba(255, 255, 255, 0.9);
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.05); border-radius: 8px;
+        }
+
+        /* New: Active/Editing Button Styles */
+        .button-active-glow {
+            background-color: #222222 !important; /* Dark background when active */
+            color: #418144 !important; /* White text for contrast */
+            box-shadow: 0 0 0 2px #60d44b; /* Glowing accent border */
+            border-color: #124d17 !important; /* Ensure border is dark */
+        }
+    </style>
+</head>
+
+<body class="bg-classic-cream text-classic-dark min-h-screen flex flex-col font-body antialiased">
+
+    <nav class="p-0 border-b-2 navbar-border sticky top-0 z-20 transparent-nav">
+        <div class="flex items-stretch max-w-7xl mx-auto h-[70px] justify-between">
+            
+            <a href="{{ url_for('dashboard') }}" class="flex items-center justify-center h-full px-8 w-64 border-r-2 border-classic-dark transition duration-300 hover:bg-classic-dark/5">
+                <span class="font-display text-3xl font-light tracking-wider hover:text-classic-accent">
+                    <span class="font-bold">Print</span>Safe
+                </span>
+            </a>
+            
+            <div class="flex text-sm uppercase tracking-wider items-stretch">
+                
+                <div class="h-full flex items-center px-4 border-l-2 border-classic-dark/50">
+                    
+                    <!-- Job Accept Button -->
+                        <button id="job-accept-btn" class="flex items-center space-x-2 p-2 px-4 bg-classic-dark text-black border border-black text-xs uppercase tracking-widest rounded-md hover:opacity-100 transition duration-300">
+                            <span id="job-dot" class="w-2.5 h-2.5 rounded-full shadow-[0_0_6px_#A58A59,0_0_12px_#22c55e] animate-pulse"></span>
+                            <span id="job-text">Loading...</span>
+                        </button>
+                </div>
+                
+                <div class="h-full flex items-center px-6 border-l-2 border-classic-dark/50">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-classic-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span class="text-classic-dark/80 font-semibold">{{ session.get("shop_id", "XXXXX") }}</span>
+                </div>
+
+                <a href="{{ url_for('logout') }}" 
+                id="logout-btn"
+                class="h-full flex items-center px-6 border-l-2 border-classic-dark/50 hover:bg-red-50 hover:text-red-600 transition duration-300">
+                LOGOUT
+                </a>
+
+            </div>
+            
+        </div>
+    </nav>
+
+    <main class="flex-grow flex flex-col items-center p-8 max-w-7xl mx-auto">
+        
+        <h1 class="text-4xl font-display font-light mb-8">Admin Dashboard for {{ session.get("shop_name", "Your Shop") }}</h1>
+
+        <div id="price-control" class="w-full max-w-5xl p-6 mb-10 price-card">
+            <div class="flex justify-between items-center mb-4 border-b border-classic-border pb-2">
+                <h2 class="text-2xl font-display font-light">Price Configuration (₹)</h2>
+                <div>
+                    <button id="edit-price-btn" onclick="togglePriceEdit(true)" 
+                            class="p-2 px-4 bg-classic-accent text-black border border-black text-xs uppercase tracking-widest rounded-md hover:bg-classic-dark hover:text-black hover:border-classic-dark transition duration-300">
+                        Edit Prices
+                    </button>
+                    <button id="save-price-btn" onclick="togglePriceEdit(false)" 
+                        class="flex items-center space-x-2 p-2 px-4 bg-classic-dark text-black border border-black text-xs uppercase tracking-widest rounded-md hover:opacity-90 transition duration-300 hidden">
+                        <!-- Green glowing dot -->
+                        <span class="w-2.5 h-2.5 bg-green-500 rounded-full shadow-[0_0_6px_#A58A59,0_0_12px_#22c55e] animate-pulse"></span>
+                        <span>Save Changes</span>
+                    </button>
+
+                </div>
+            </div>
+
+            <form id="price-form" class="grid grid-cols-2 md:grid-cols-4 gap-6">
+                
+                {% for key, data in prices.items() %}
+                    <div class="flex flex-col">
+                        <label for="{{ key }}" class="text-sm uppercase text-gray-500 mb-1">{{ data.label }}</label>
+                        <input type="number" id="{{ key }}" name="{{ key }}" value="{{ data.value }}" step="0.01" min="0" readonly 
+                            class="w-full p-2 rounded-md price-input text-lg">
+                    </div>
+                    {% endfor %}
+
+            </form>
+        </div>
+        
+
+        <div id="upi-card" class="w-full max-w-5xl p-6 mb-10 price-card">
+            <div class="flex justify-between items-center mb-4 border-b border-classic-border pb-2">
+                <h2 class="text-2xl font-display font-light">UPI Payment Details</h2>
+                <div>
+                    <button id="edit-upi-btn" onclick="toggleUpiEdit(true)" 
+                            class="p-2 px-4 bg-classic-accent text-black border border-black text-xs uppercase tracking-widest rounded-md hover:bg-classic-dark">
+                        Edit
+                    </button>
+                    <button id="save-upi-btn" onclick="toggleUpiEdit(false)" 
+                            class="flex items-center space-x-2 p-2 px-4 bg-classic-dark text-black border border-black text-xs uppercase tracking-widest rounded-md hover:opacity-90 transition duration-300 hidden">
+                        <!-- Green glowing dot -->
+                        <span class="w-2.5 h-2.5 bg-green-500 rounded-full shadow-[0_0_6px_#A58A59,0_0_12px_#22c55e] animate-pulse"></span>
+                        <span>Save Changes</span>
+                    </button>
+                </div>
+            </div>
+            
+            <form id="upi-form" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="flex flex-col">
+                    <label for="upi_holder_name" class="text-sm uppercase text-gray-500 mb-1">Account Holder Name</label>
+                    <input type="text" id="upi_holder_name" name="holder_name" value="{{ upi_details.holder_name or '' }}" 
+                        class="price-input" readonly>
+                </div>
+                <div class="flex flex-col">
+                    <label for="upi_id" class="text-sm uppercase text-gray-500 mb-1">UPI ID / VPA</label>
+                    <input type="text" id="upi_id" name="upi_id" value="{{ upi_details.upi_id or '' }}" 
+                        class="price-input" readonly>
+                </div>
+                <div class="flex flex-col">
+                    <label for="upi_note" class="text-sm uppercase text-gray-500 mb-1">Transaction Note (optional)</label>
+                    <input type="text" id="upi_note" name="note" value="{{ upi_details.note or '' }}" 
+                        class="price-input" readonly>
+                </div>
+            </form>
+        </div>
+        
+
+        <div class="w-full grid md:grid-cols-2 gap-8">
+            
+            <div>
+                <div class="flex justify-between items-center mb-3 border-b border-classic-border pb-1">
+                    <h2 class="text-2xl font-display font-light">Printers Currently In Use</h2>
+                    <button id="manage-printers-btn" onclick="togglePrinterManage(true)" 
+                            class="p-2 px-4 bg-classic-dark text-black border border-black text-xs uppercase tracking-widest rounded-md hover:opacity-100 transition duration-300">
+                        Manage Printers
+                    </button>
+                    <button id="save-printers-btn" onclick="togglePrinterManage(false)" 
+    class="flex items-center space-x-2 p-2 px-4 bg-classic-dark text-black border border-black text-xs uppercase tracking-widest rounded-md hover:opacity-100 transition duration-300 hidden">
+    <!-- Green glowing dot -->
+    <span class="w-2.5 h-2.5 bg-green-500 rounded-full shadow-[0_0_6px_#A58A59,0_0_12px_#22c55e] animate-pulse"></span>
+    <span>Save Printer Config</span>
+</button>
+
+                </div>
+                                <div id="using-printers-list" class="printer-list-container p-4 overflow-y-auto space-y-4">
+                    {% if active_printers %}
+                        {% for printer in active_printers %}
+                        
+                        <div class="printer-card p-4 rounded-lg flex items-center justify-between" data-printer-id="{{ printer.id }}" data-status="using">
+                            <div class="flex items-center space-x-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-classic-dark/70" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M5 4v2a2 2 0 012 2h6a2 2 0 012-2V4h1a2 2 0 012 2v10a2 2 0 01-2 2H3a2 2 0 01-2-2V6a2 2 0 012-2h1zm4 12V8a1 1 0 00-1-1H4a1 1 0 00-1 1v8h6zm8 0V8a1 1 0 00-1-1h-2v9h3a1 1 0 001-1z" clip-rule="evenodd" />
+                                </svg>
+                                <div>
+                                    
+                                    <h3 class="font-semibold text-lg">{{ printer.printer_name }}</h3>
+                                    <p class="text-xs text-gray-500">
+                                        Color: <span class="font-bold {% if printer.color %}text-green-600{% else %}text-red-600{% endif %}">{{ "Yes" if printer.color else "No" }}</span> | 
+                                        Duplex: <span class="font-bold {% if printer.duplex %}text-green-600 text-classic-accent{% else %}text-red-600{% endif %}">{{ "Yes" if printer.duplex else "No" }}</span>
+                                    </p>
+                                </div>
+                            </div>
+                            <button onclick="switchPrinter('{{ printer.id }}')" data-action="remove"
+                                    class="p-2 px-4 bg-classic-accent text-green-600 text-xs uppercase tracking-widest rounded-md hover:bg-classic-dark transition duration-300 hidden">
+                                Remove
+                            </button>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-gray-500 italic text-center pt-8">No printers are currently active for print jobs.</p>
+                    {% endif %}
+                </div>
+
+            </div>
+
+            <div>
+                <div class="flex justify-between items-center mb-3 border-b border-classic-border pb-1">
+                    <h2 class="text-2xl font-display font-light">Available Printers</h2>
+                    
+                    <button id="refresh-printers-btn" 
+                            class="p-2 px-4 bg-classic-dark text-black border border-black text-xs uppercase tracking-widest rounded-md hover:opacity-90 transition duration-300">
+                        <a href="{{ url_for('refresh_printers') }}">Refresh</a>
+                    </button>
+                </div>
+                <div id="available-printers-list" class="printer-list-container p-4 overflow-y-auto space-y-4">
+                    
+
+                    
+                    {% for printer in available_printers %}
+                    
+                    <div class="printer-card p-4 rounded-lg flex items-center justify-between" data-printer-id="{{ printer.id }}" data-status="available">
+                        <div class="flex items-center space-x-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-classic-dark/70" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M5 4v2a2 2 0 012 2h6a2 2 0 012-2V4h1a2 2 0 012 2v10a2 2 0 01-2 2H3a2 2 0 01-2-2V6a2 2 0 012-2h1zm4 12V8a1 1 0 00-1-1H4a1 1 0 00-1 1v8h6zm8 0V8a1 1 0 00-1-1h-2v9h3a1 1 0 001-1z" clip-rule="evenodd" />
+                            </svg>
+                            <div>
+                                <h3 class="font-semibold text-lg">{{ printer.name }}</h3>
+                                <p class="text-xs text-gray-500">
+                                    Color: <span class="font-bold {% if printer.color %}text-green-600{% else %}text-red-600{% endif %}">{{ "Yes" if printer.color else "No" }}</span> | 
+                                    Duplex: <span class="font-bold {% if printer.duplex %}text-green-600 text-classic-accent{% else %}text-red-600{% endif %}">{{ "Yes" if printer.duplex else "No" }}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <button onclick="switchPrinter('{{ printer.id }}')" data-action="use"
+                                class="p-2 px-4 bg-classic-accent text-green-600 text-xs uppercase tracking-widest rounded-md hover:bg-classic-dark transition duration-300 hidden">
+                            Use This
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+        </div>
+    </main>
+
+   <script>
+// -------------------- Generic Response Handler --------------------
+async function handleResponse(response) {
+    let data = {};
+    try {
+        data = await response.json();
+    } catch (err) {
+        console.warn("No JSON returned from server");
+    }
+    if (!response.ok || (data.status && data.status !== "success")) {
+        throw data;
+    }
+    return data;
+}
+
+// -------------------- Logout --------------------
+document.getElementById("logout-btn").addEventListener("click", function(e) {
+    e.preventDefault();
+    if (confirm("Are you sure you want to logout? This will clear session and printer assignments.")) {
+        window.location.href = this.href;
+    }
+});
+
+// -------------------- DOMContentLoaded --------------------
+document.addEventListener('DOMContentLoaded', function() {
+    const jobBtn = document.getElementById('job-accept-btn');
+    const jobText = document.getElementById('job-text');
+    const jobDot = document.getElementById('job-dot');
+    let isActive = {{ 'true' if is_active else 'false' }}; // Jinja2
+
+    function updateJobButton() {
+        if (isActive) {
+            jobText.textContent = "Accepting Jobs";
+            jobDot.classList.remove('bg-red-500', 'shadow-[0_0_6px_#FF0000,0_0_12px_#FF4444]');
+            jobDot.classList.add('bg-green-500', 'shadow-[0_0_6px_#A58A59,0_0_12px_#22c55e]');
+        } else {
+            jobText.textContent = "Not Accepting Jobs";
+            jobDot.classList.remove('bg-green-500', 'shadow-[0_0_6px_#A58A59,0_0_12px_#22c55e]');
+            jobDot.classList.add('bg-red-500', 'shadow-[0_0_6px_#FF0000,0_0_12px_#FF4444]');
+        }
+    }
+    updateJobButton();
+
+    jobBtn.addEventListener('click', async function() {
+        const upiHolder = document.getElementById('upi_holder_name').value.trim();
+        const upiId = document.getElementById('upi_id').value.trim();
+        const isUpiFilled = upiHolder && upiId;
+
+        if (!isActive && !isUpiFilled) {
+            alert("Please set your UPI Holder Name and UPI ID before accepting print jobs.");
+            return;
+        }
+
+        if (!confirm(isActive ? "Stop accepting jobs?" : "Start accepting jobs?")) return;
+
+        isActive = !isActive;
+        updateJobButton();
+
+        const route = isActive ? '/set_active' : '/set_inactive';
+        try {
+            const data = await fetch(route, { method: 'POST' }).then(handleResponse);
+            alert(data.message || "Status updated!");
+        } catch (err) {
+            console.error("Job toggle error:", err);
+            alert(err.message || "Failed to update. Reloading...");
+            location.reload();
+        }
+    });
+
+    // -------------------- Price Form --------------------
+    const priceForm = document.getElementById('price-form');
+    const editPriceBtn = document.getElementById('edit-price-btn');
+    const savePriceBtn = document.getElementById('save-price-btn');
+
+    window.togglePriceEdit = async function(isEditing) {
+        priceForm.querySelectorAll("input").forEach(input => input.readOnly = !isEditing);
+        editPriceBtn.classList.toggle("hidden", isEditing);
+        savePriceBtn.classList.toggle("hidden", !isEditing);
+        editPriceBtn.classList.toggle("button-active-glow", isEditing);
+
+        if (!isEditing) {
+            try {
+                const formData = new FormData(priceForm);
+                const data = await fetch("/save_prices", { method: "POST", body: formData }).then(handleResponse);
+                alert(data.message || "Prices saved!");
+            } catch (err) {
+                console.error("Price save error:", err);
+                alert(err.message || "Failed to save prices. Reloading...");
+                location.reload();
+            }
+        }
+    };
+
+    // -------------------- UPI Form --------------------
+    const upiForm = document.getElementById('upi-form');
+    const editUpiBtn = document.getElementById('edit-upi-btn');
+    const saveUpiBtn = document.getElementById('save-upi-btn');
+
+    window.toggleUpiEdit = async function(isEditing) {
+        upiForm.querySelectorAll("input").forEach(input => input.readOnly = !isEditing);
+        editUpiBtn.classList.toggle('hidden', isEditing);
+        saveUpiBtn.classList.toggle('hidden', !isEditing);
+        editUpiBtn.classList.toggle('button-active-glow', isEditing);
+
+        if (!isEditing) {
+            try {
+                const formData = new FormData(upiForm);
+                const data = await fetch('/update_upi_details', { method: 'POST', body: formData }).then(handleResponse);
+                alert(data.message || "UPI details saved!");
+            } catch (err) {
+                console.error("UPI save error:", err);
+                alert(err.message || "Failed to save UPI details. Reloading...");
+                location.reload();
+            }
+        }
+    };
+
+    // -------------------- Printer Management --------------------
+    const availableList = document.getElementById('available-printers-list');
+    const usingList = document.getElementById('using-printers-list');
+    const managePrintersBtn = document.getElementById('manage-printers-btn');
+    const savePrintersBtn = document.getElementById('save-printers-btn');
+
+    function updatePrinterCardButton(card) {
+        const button = card.querySelector('button');
+        const isUsing = card.closest('#using-printers-list');
+        if (isUsing) {
+            button.textContent = 'Remove';
+            button.classList.remove('bg-classic-accent','text-green-600');
+            button.classList.add('text-red-600');
+        } else {
+            button.textContent = 'Use This';
+            button.classList.remove('text-red-600');
+            button.classList.add('text-green-600','bg-classic-accent');
+        }
+    }
+
+    window.switchPrinter = function(printerId) {
+        const card = document.querySelector(`[data-printer-id="${printerId}"]`);
+        const moveToUsing = card.closest('#available-printers-list');
+        if (moveToUsing) usingList.appendChild(card);
+        else availableList.appendChild(card);
+        card.setAttribute('data-status', moveToUsing ? 'using' : 'available');
+        updatePrinterCardButton(card);
+        card.classList.add('is-moving');
+        setTimeout(() => card.classList.remove('is-moving'), 500);
+    };
+
+    window.togglePrinterManage = async function(isManaging) {
+        managePrintersBtn.classList.toggle('hidden', isManaging);
+        savePrintersBtn.classList.toggle('hidden', !isManaging);
+        managePrintersBtn.classList.toggle('button-active-glow', isManaging);
+        document.querySelectorAll('.printer-card button').forEach(btn => btn.classList.toggle('hidden', !isManaging));
+
+        if (!isManaging) {
+            const usingNames = Array.from(usingList.querySelectorAll('.printer-card h3')).map(c => c.textContent.trim());
+            const availableNames = Array.from(availableList.querySelectorAll('.printer-card h3')).map(c => c.textContent.trim());
+
+            try {
+                const data = await fetch('/save_printers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ using: usingNames, available: availableNames })
+                }).then(handleResponse);
+                alert(data.message || "Printer config saved!");
+            } catch (err) {
+                console.error("Printer save error:", err);
+                alert(err.message || "Failed to save printers. Reloading...");
+                location.reload();
+            }
+        }
+    };
+
+    document.querySelectorAll('.printer-card').forEach(card => {
+        updatePrinterCardButton(card);
+        card.querySelector('button').classList.add('hidden');
+    });
+});
+</script>
+
+</body>
+</html>

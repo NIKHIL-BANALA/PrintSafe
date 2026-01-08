@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrintSafe | New Print Job</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant:wght@300;400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.4.21/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <style>
+    body { background-color: #EFEAE3; position: relative; overflow-x: hidden; }
+    body::before { content: ''; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
+      background: linear-gradient(to right, #bdbdbd 1px, transparent 1px),
+                  linear-gradient(to bottom, #bdbdbd 1px, transparent 1px);
+      background-size: 60px 60px; filter: blur(4px); opacity: 0.8; }
+    .glass-card { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.3); box-shadow:0 8px 32px 0 rgba(0,0,0,0.1); border-radius:20px; max-height:80vh; display:flex; flex-direction:column; justify-content:center; padding:2rem;}
+    #upload-button {padding:1rem 1.5rem;font-size:1.125rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;background-color:transparent;color:#222222;border:2px solid #222222;border-radius:0.75rem;transition:all 0.3s ease;width:100%;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:0.5rem;}
+    #upload-button:hover {background-color:#222222;color:#EFEAE3;border-color:#222222;}
+    .submit-btn-default {background-color:transparent;color:#9B9B9B;border:2px solid #9B9B9B;cursor:not-allowed;box-shadow:none;}
+    .submit-btn-ready {background-color:#222222;color:#EFEAE3;border-color:#222222;box-shadow:0 4px 6px rgba(0,0,0,0.2);cursor:pointer;}
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-body antialiased">
+
+<main class="flex-grow flex flex-col items-center justify-center p-4 md:p-10">
+  <h1 class="text-3xl md:text-5xl font-display font-light mb-8 md:mb-12 text-center">Upload Document(s) for Print</h1>
+  <div class="w-full max-w-md glass-card">
+    <button id="upload-button" type="button">
+      Click to Upload File(s) (Max 10MB each)
+    </button>
+    <p id="upload-status" class="text-center mt-3 text-sm text-red-600 font-medium">No file(s) uploaded yet.</p>
+    <button type="button" id="submit-btn" class="w-full p-4 mt-4 text-lg font-bold uppercase tracking-widest rounded-xl transition duration-300 submit-btn-default">
+      Continue to Print Options
+    </button>
+  </div>
+</main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const CLOUDINARY_CLOUD_NAME = "dc87alwzg"; // Your Cloudinary cloud name
+  const CLOUDINARY_UPLOAD_PRESET = "config_upload_preset"; // Replace with your unsigned preset
+    const SHOP_ID = "{{ shop_id }}";
+    const USER_TOKEN = "{{ user_token }}";
+  const uploadButton = document.getElementById('upload-button');
+  const uploadStatus = document.getElementById('upload-status');
+  const submitBtn = document.getElementById('submit-btn');
+
+  let uploadedFilesData = [];
+
+  function updateSubmitButtonState(isReady) {
+    if (isReady) {
+      submitBtn.classList.remove('submit-btn-default');
+      submitBtn.classList.add('submit-btn-ready');
+    } else {
+      submitBtn.classList.add('submit-btn-default');
+      submitBtn.classList.remove('submit-btn-ready');
+    }
+  }
+  updateSubmitButtonState(false);
+
+  // ---------- Page Count Detection ----------
+  async function detectPageCount(file) {
+    try {
+      const type = file.type;
+      if (type.startsWith("image/")) return 1;
+
+      if (type === "application/pdf") {
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        return pdf.numPages;
+      }
+
+      if (type.includes("wordprocessingml.document")) {
+        const buf = await file.arrayBuffer();
+        const result = await mammoth.extractRawText({ arrayBuffer: buf });
+        const words = result.value.trim().split(/\s+/).length;
+        return Math.max(1, Math.ceil(words / 300));
+      }
+
+      if (type.includes("presentationml.presentation")) {
+        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const slides = Object.keys(zip.files).filter(f => f.startsWith("ppt/slides/slide") && f.endsWith(".xml"));
+        return slides.length || 1;
+      }
+
+      if (type.includes("spreadsheetml.sheet")) {
+        const buf = await file.arrayBuffer();
+        const workbook = XLSX.read(buf, { type: "array" });
+        return workbook.SheetNames.length || 1;
+      }
+
+      return 1;
+    } catch (e) {
+      console.warn("⚠️ Page detection failed:", e);
+      return 1;
+    }
+  }
+
+  // ---------- Upload Handler ----------
+  uploadButton.addEventListener('click', async () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = ".pdf,.jpg,.jpeg,.png,.docx,.pptx,.xlsx";
+
+    input.onchange = async (e) => {
+      const files = Array.from(e.target.files);
+      uploadStatus.textContent = "Uploading...";
+      uploadStatus.classList.remove("text-red-600");
+      uploadStatus.classList.add("text-blue-600");
+
+      for (const file of files) {
+        const pages = await detectPageCount(file);
+        console.log(`📄 ${file.name} -> ${pages} pages`);
+
+        // Unsigned upload to Cloudinary
+        const folderPath = `config_uploads/${SHOP_ID}/${USER_TOKEN}`;
+        
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("folder", folderPath);
+        formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+       
+        formData.append("context", `pages=${pages}`);
+
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`, {
+          method: "POST",
+          body: formData
+        });
+
+        const data = await res.json();
+        if (data.public_id) {
+          console.log("✅ Uploaded to Cloudinary:", data.public_id);
+          uploadedFilesData.push({ public_id: data.public_id, pages });
+        } else {
+          console.error("❌ Upload failed:", data);
+        }
+      }
+
+      uploadStatus.textContent = `${uploadedFilesData.length} file(s) uploaded successfully.`;
+      uploadStatus.classList.remove("text-blue-600");
+      uploadStatus.classList.add("text-green-600", "font-bold");
+      updateSubmitButtonState(true);
+    };
+
+    input.click();
+  });
+
+  // ---------- Submit Button ----------
+  submitBtn.addEventListener('click', () => {
+    if (uploadedFilesData.length === 0) {
+        uploadStatus.textContent = "Please upload at least one file!";
+        uploadStatus.classList.remove("text-green-600");
+        uploadStatus.classList.add("text-red-600");
+        return;
+    }
+
+    console.log("📤 Files ready for next step:", uploadedFilesData);
+    
+    // Redirect to config page for this shop
+    window.location.href = `/config/${SHOP_ID}`;
+});
+});
+</script>
+
+</body>
+</html>

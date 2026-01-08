@@ -1,0 +1,29 @@
+/* login.css - Custom CSS for Admin Login */
+
+/* 1. Global Box Styling */
+.login-container {
+    /* Subtle hover effect on the box */
+    transition: box-shadow 0.3s ease-in-out;
+}
+
+.login-container:hover {
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+/* 2. Form Input Focus (Thematic styling) */
+input[type="text"]:focus,
+input[type="password"]:focus {
+    /* Use the accent color for a subtle focus ring */
+    box-shadow: 0 0 0 1px #A58A59;
+}
+
+/* 3. Button Hover Effect */
+.login-button {
+    /* Ensure the button maintains border integrity on hover */
+    box-shadow: none;
+}
+
+.login-button:hover {
+    /* Subtle lift effect on hover */
+    transform: translateY(-1px);
+}

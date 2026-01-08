@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PrintSafe | Secure Anonymous Printing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant:wght@300;400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Custom Tailwind Configuration (Required for colors and fonts) */
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'classic-cream': '#EFEAE3', 
+                        'classic-dark': '#222222', 
+                        'classic-border': '#9B9B9B', 
+                        'classic-accent': '#A58A59', 
+                    },
+                    fontFamily: {
+                        'display': ['"Cormorant"', 'serif'], 
+                        'body': ['"Inter"', 'sans-serif'], 
+                    },
+                }
+            }
+        }
+    </style>
+
+    <style>
+        /* 1. Base Section Styling */
+        .section-base {
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            flex-basis: 50%;
+            flex-grow: 1; 
+            border: 2px solid transparent;
+        }
+
+        /* 2. Expanded State (Occupies ENTIRE width) */
+        .section-expanded {
+            flex-grow: 100; /* Maximize growth */
+            flex-basis: 100%; /* Ensure full width */
+            cursor: default !important;
+        }
+
+        /* 3. Collapsed State (FIXED: Added minimal flex-basis for blur effect to render) */
+        .section-collapsed {
+            flex-grow: 0.05; /* Shrink dramatically but leave a tiny sliver */
+            flex-basis: 1%; /* Provides minimum width for the filter to show */
+            opacity: 0.2; /* Retain opacity for visibility */
+            filter: blur(8px) grayscale(100%); /* Increased blur */
+            pointer-events: none; 
+            overflow: hidden; 
+        }
+        
+        /* 4. Content Visibility */
+        .initial-content {
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .initial-content.hidden-content {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transform: translateY(-20px);
+        }
+
+        .form-content.visible {
+            opacity: 1 !important;
+            pointer-events: all !important;
+            transition: opacity 0.4s 0.3s ease-in-out; 
+        }
+
+        /* 5. Input Field Style */
+        input[type="text"], input[type="password"], textarea {
+            border-radius: 0;
+            /* Ensure alignment is clean across inputs */
+            text-align: left; 
+        }
+
+        /* 6. Fix for Vertical Separator (Needed for initial state visual separation) */
+        #main-split {
+            gap: 2px;
+        }
+    </style>
+
+</head>
+
+<body class="bg-classic-cream text-classic-dark min-h-screen flex flex-col font-body antialiased">
+
+    <nav class="p-0 border-b-2 border-classic-border sticky top-0 z-20 bg-classic-cream/95 backdrop-blur-sm">
+        <div class="flex items-stretch max-w-7xl mx-auto h-[70px] justify-start">
+            
+            <a href="{{ url_for('home') }}" class="flex items-center justify-center h-full px-8 w-64 border-r-2 border-classic-dark transition duration-300 hover:bg-classic-dark/5">
+                <span class="font-display text-3xl font-light tracking-wider hover:text-classic-accent">
+                    <span class="font-bold">Print</span>Safe
+                </span>
+            </a>
+
+            <div class="flex text-sm uppercase tracking-wider items-stretch ml-auto">
+                
+                <a href="#" class="h-full flex items-center px-6 border-l-2 border-classic-dark hover:text-classic-accent transition duration-300 hover:bg-classic-dark/5">Features</a>
+                <a href="#" class="h-full flex items-center px-6 border-l-2 border-classic-dark hover:text-classic-accent transition duration-300 hover:bg-classic-dark/5">Pricing</a>
+                <a href="#" class="h-full flex items-center px-6 border-l-2 border-classic-dark hover:text-classic-accent transition duration-300 hover:bg-classic-dark/5">Contact</a>
+                
+            </div>
+        </div>
+    </nav>
+    <!-- Toast Container -->
+<div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <main class="flex-grow flex items-center justify-center p-4 md:p-8">
+        
+        <div id="main-split" class="relative w-full max-w-6xl flex flex-col h-auto min-h-[90vh] md:flex-row md:h-[70vh] md:min-h-0 overflow-hidden border-2 border-classic-border shadow-lg bg-white">
+            
+            <div id="user-section" class="flex flex-col items-center justify-center p-10 relative z-10 cursor-pointer section-base flex-1 
+                 border-b-2 border-classic-dark md:border-b-0 md:border-r-2 md:border-classic-dark">
+                <div class="initial-content text-center transition-opacity duration-300">
+                    <h2 class="text-4xl sm:text-6xl font-display font-light mb-4">Print Anonymously</h2>
+                    <p class="text-base sm:text-lg text-classic-dark/70 mb-10 max-w-md">Secure, anonymous file submission using a Shop ID.</p>
+                    <button onclick="expandSection('user')" class="p-3 px-10 text-lg border-2 border-classic-dark text-classic-dark uppercase tracking-widest hover:bg-classic-dark hover:text-classic-cream transition duration-300">
+                        I need to Print
+                    </button>
+                </div>
+                <form id="user-form" class="absolute inset-0 p-8 sm:p-16 flex flex-col items-center justify-center opacity-0 pointer-events-none form-content">
+                    <h3 class="text-3xl sm:text-4xl font-display font-light mb-10">Client Access</h3>
+                    <input type="text" name="shop_id_client" id="shop-id-input" placeholder="Shop ID (5 letters/numbers)" 
+                           class="w-full max-w-sm md:max-w-md p-4 mb-6 bg-classic-cream border-2 border-classic-dark/50 focus:border-classic-dark outline-none text-lg text-classic-dark placeholder-classic-dark/60 transition duration-300 shadow-inner"
+                           required minlength="5" maxlength="5">
+                    <button type="button" id="proceed-btn" class="w-full max-w-sm md:max-w-md p-3 text-xl border-2 border-classic-dark bg-classic-dark text-classic-cream uppercase tracking-widest hover:opacity-90 transition duration-300">
+                        Proceed
+                    </button>
+                    <button type="button" onclick="resetSections()" class="mt-8 text-classic-dark/60 hover:text-classic-dark transition duration-300 text-sm underline">
+                        Back to Roles
+                    </button>
+                </form>
+            </div>
+
+            <div id="shop-section" class="flex flex-col items-center justify-center p-10 relative z-10 cursor-pointer section-base flex-1 
+                 border-t-2 border-classic-dark md:border-t-0 md:border-l-0">
+                <div class="initial-content text-center transition-opacity duration-300">
+                    <h2 class="text-4xl sm:text-6xl font-display font-light mb-4">Admin Portal</h2>
+                    <p class="text-base sm:text-lg text-classic-dark/70 mb-10 max-w-md">Register your shop to manage secure print jobs.</p>
+                    <button onclick="expandSection('shop')" class="p-3 px-10 text-lg border-2 border-classic-dark text-classic-dark uppercase tracking-widest hover:bg-classic-dark hover:text-classic-cream transition duration-300">
+                        I am an Admin
+                    </button>
+                </div>
+                
+                <form id="shop-form" method="POST" action="{{ url_for('register_admin') }}" 
+      class="absolute inset-0 p-6 sm:p-12 flex flex-col items-center justify-center opacity-0 transition-opacity duration-500 pointer-events-none form-content overflow-y-auto">
+
+    <h3 class="text-3xl sm:text-4xl font-display font-light mb-6">Admin Registration</h3>
+
+    <div class="w-full max-w-lg grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <!-- Shop ID -->
+        <div class="col-span-1 md:col-span-1">
+            <input type="text" name="shop_id" placeholder="Shop ID (5 chars)" 
+                   class="w-full p-3 bg-classic-cream border-2 border-classic-dark/50 focus:border-classic-dark outline-none text-base text-classic-dark placeholder-classic-dark/60 transition duration-300 shadow-inner" 
+                   required minlength="5" maxlength="5">
+        </div>
+
+        <!-- Shop Name -->
+        <div class="col-span-1 md:col-span-1">
+            <input type="text" name="shop_name" placeholder="Shop Name" 
+                   class="w-full p-3 bg-classic-cream border-2 border-classic-dark/50 focus:border-classic-dark outline-none text-base text-classic-dark placeholder-classic-dark/60 transition duration-300 shadow-inner" 
+                   required>
+        </div>
+
+        <!-- Email -->
+        <div class="col-span-1 md:col-span-2">
+            <input type="email" name="email" placeholder="Email Address" 
+                   class="w-full p-3 bg-classic-cream border-2 border-classic-dark/50 focus:border-classic-dark outline-none text-base text-classic-dark placeholder-classic-dark/60 transition duration-300 shadow-inner" 
+                   required>
+        </div>
+
+        <!-- Password -->
+        <div class="col-span-1 md:col-span-1">
+            <input type="password" id="shop-password" name="password" placeholder="Password" 
+                   class="w-full p-3 bg-classic-cream border-2 border-classic-dark/50 focus:border-classic-dark outline-none text-base text-classic-dark placeholder-classic-dark/60 transition duration-300 shadow-inner" 
+                   required>
+        </div>
+
+        <!-- Confirm Password -->
+        <div class="col-span-1 md:col-span-1">
+            <input type="password" id="shop-confirm-password" name="confirm_password" placeholder="Confirm Password" 
+                   class="w-full p-3 bg-classic-cream border-2 border-classic-dark/50 focus:border-classic-dark outline-none text-base text-classic-dark placeholder-classic-dark/60 transition duration-300 shadow-inner" 
+                   required>
+        </div>
+
+    </div>
+
+    <!-- Submit & Back Buttons -->
+    <button type="submit" class="w-full max-w-lg p-3 text-xl border-2 border-classic-dark bg-classic-dark text-classic-cream uppercase tracking-widest hover:opacity-90 transition duration-300 mt-4">
+        Register Shop
+    </button>
+    <button type="button" onclick="resetSections()" class="mt-4 text-classic-dark/60 hover:text-classic-dark transition duration-300 text-sm underline">
+        Back to Roles
+    </button>
+</form>
+
+            </div>
+        </div>
+        
+    </main>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Function to create and display a toast message
+        function showToast(message, type = 'success') {
+            const toastContainer = document.getElementById('toast-container');
+            if (!toastContainer) return;
+
+            const toast = document.createElement('div');
+            // Determine background color based on Flask category
+            const bgColor = type === 'error' ? 'bg-red-600' : 'bg-green-600'; 
+            
+            toast.className = `toast flex items-center p-4 rounded-md shadow-lg text-white ${bgColor}`;
+            toast.innerHTML = `
+                <div class="mr-4">${message}</div>
+                <button class="remove-toast px-2 py-1 text-sm bg-white bg-opacity-20 hover:bg-opacity-30 rounded-md">X</button>
+            `;
+
+            toastContainer.appendChild(toast);
+
+            // Automatically remove the toast after 5 seconds
+            const timer = setTimeout(() => {
+                toast.remove();
+            }, 5000);
+
+            // Add event listener to the dismiss button
+            const dismissButton = toast.querySelector('.remove-toast');
+            dismissButton.addEventListener('click', () => {
+                clearTimeout(timer); // Prevent removal after timeout
+                toast.remove();
+            });
+        }
+
+        // 🎯 CRITICAL FIX: Use the correct Jinja syntax and the | safe filter
+        // This line is placed inside the <script> block
+        const flashMessages = {{ get_flashed_messages(with_categories=true) | tojson | safe }};
+
+        if (flashMessages && flashMessages.length > 0) {
+            flashMessages.forEach(function(message) {
+                // message is an array like ['error', 'The message text']
+                const [category, text] = message;
+                showToast(text, category);
+            });
+        }
+        
+        // --- REST OF YOUR ORIGINAL CODE ---
+        const userSection = document.getElementById('user-section');
+        const shopSection = document.getElementById('shop-section');
+        const userForm = document.getElementById('user-form');
+        const shopForm = document.getElementById('shop-form');
+        if (!userSection || !shopSection) return; 
+
+        const userInitial = userSection.querySelector('.initial-content');
+        const shopInitial = shopSection.querySelector('.initial-content');
+
+        // Helper to remove all state classes
+        function resetClasses() {
+            userSection.classList.remove('section-expanded', 'section-collapsed');
+            shopSection.classList.remove('section-expanded', 'section-collapsed');
+            
+            userForm.classList.remove('visible');
+            shopForm.classList.remove('visible');
+            userInitial.classList.remove('hidden-content');
+            shopInitial.classList.remove('hidden-content');
+
+            userSection.style.cursor = 'pointer';
+            shopSection.style.cursor = 'pointer';
+        }
+
+        // Function to handle expansion (globally available)
+        window.expandSection = function(role) {
+            resetClasses();
+
+            let activeSection, inactiveSection, activeForm, activeInitial;
+
+            if (role === 'user') {
+                activeSection = userSection;
+                inactiveSection = shopSection;
+                activeForm = userForm;
+                activeInitial = userInitial;
+            } else { // role === 'shop'
+                activeSection = shopSection;
+                inactiveSection = userSection;
+                activeForm = shopForm;
+                activeInitial = shopInitial;
+            }
+
+            // Apply expansion/collapse
+            activeSection.classList.add('section-expanded');
+            inactiveSection.classList.add('section-collapsed');
+
+            // Hide initial text
+            activeInitial.classList.add('hidden-content');
+
+            // Show form after delay (300ms)
+            setTimeout(() => {
+                activeForm.classList.add('visible');
+            }, 300);
+
+            activeSection.style.cursor = 'default';
+        }
+
+        // Function to handle reset (globally available)
+        window.resetSections = function() {
+            resetClasses();
+        }
+        
+        // User Section Logic: Shop ID Validation and Redirection
+        const proceedBtn = document.getElementById('proceed-btn');
+        const shopInput = document.getElementById('shop-id-input');
+
+        if (proceedBtn) {
+            proceedBtn.addEventListener('click', () => {
+                const shopId = shopInput.value.trim();
+
+                // Validation: exactly 5 characters, letters and numbers only
+                const shopIdRegex = /^[A-Za-z0-9]{5}$/;
+                if (!shopIdRegex.test(shopId)) {
+                    alert("Shop ID must be exactly 5 letters and/or numbers.");
+                    return;
+                }
+
+                // For Flask: redirect to /print/<shop_id>
+                window.location.href = `/upload/${encodeURIComponent(shopId)}`;
+            });
+        }
+
+    });
+</script>
+</body>
+</html>

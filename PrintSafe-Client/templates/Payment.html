@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrintSafe | Payment</title>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f4f7fb;
+      color: #1e293b;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .card {
+      background: #fff;
+      width: 420px;
+      padding: 2rem 2.5rem;
+      border-radius: 1.2rem;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+      text-align: center;
+      position: relative;
+      animation: fadeIn 0.4s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from {opacity: 0; transform: translateY(10px);}
+      to {opacity: 1; transform: translateY(0);}
+    }
+
+    .brand {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #2563eb;
+      margin-bottom: 0.4rem;
+    }
+
+    .sub {
+      font-size: 0.9rem;
+      color: #64748b;
+      margin-bottom: 1.5rem;
+    }
+
+    .amount {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #1e40af;
+      margin-bottom: 0.8rem;
+    }
+
+    .upi-box {
+      background: #f1f5f9;
+      border-radius: 0.6rem;
+      padding: 0.8rem;
+      margin-bottom: 1.2rem;
+      font-size: 0.95rem;
+    }
+
+    .upi-box b {
+      color: #334155;
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 0.75rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 0.6rem;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      font-weight: 600;
+    }
+
+    #payBtn {
+      background-color: #2563eb;
+      color: #fff;
+    }
+    #payBtn:hover {
+      background-color: #1d4ed8;
+    }
+
+    #paidBtn {
+      background-color: #10b981;
+      color: #fff;
+      display: none;
+      margin-top: 0.8rem;
+    }
+    #paidBtn:hover {
+      background-color: #059669;
+    }
+
+    .loader-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(2px);
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      font-size: 1.1rem;
+      font-weight: 500;
+      color: #2563eb;
+    }
+
+    .loader-overlay span {
+      margin-top: 0.6rem;
+      font-size: 0.95rem;
+      color: #475569;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid #e2e8f0;
+      border-top: 4px solid #2563eb;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">PrintSafe</div>
+    <div class="sub">Complete your payment securely</div>
+
+    <div class="amount" id="amount">₹0.00</div>
+    <div class="upi-box">
+      <b id="upi-id"></b><br />
+      <span id="upi-name"></span>
+    </div>
+
+    <button class="btn" id="payBtn">Pay Now</button>
+    <button class="btn" id="paidBtn">I’ve Paid</button>
+  </div>
+
+  <div class="loader-overlay" id="loader">
+    <div class="spinner"></div>
+    <span>Queueing your print job...</span>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+    const data = JSON.parse(sessionStorage.getItem("paymentData"));
+    console.log(data);
+      if (!data) {
+        alert("No payment data found! Please restart your order.");
+        window.location.href = `/config/${SHOP_ID}`;
+        return;
+      }
+
+      const { amount, upi, shop_id, print_config, user_token } = data;
+      document.getElementById("amount").textContent = `₹${amount}`;
+      document.getElementById("upi-id").textContent = upi.id;
+      document.getElementById("upi-name").textContent = upi.name;
+
+      const redirectUrl = encodeURIComponent(window.location.href);
+      const upiLink =
+        `upi://pay?pa=${upi.id}&pn=${encodeURIComponent(upi.name)}` +
+        `&am=${amount}&cu=INR&tn=${encodeURIComponent(upi.note)}`;
+
+
+      const payBtn = document.getElementById("payBtn");
+      const paidBtn = document.getElementById("paidBtn");
+      const loader = document.getElementById("loader");
+
+      // UPI Pay flow
+      payBtn.addEventListener("click", () => {
+        loader.querySelector("span").textContent = "Opening your UPI app...";
+        loader.style.display = "flex";
+        setTimeout(() => {
+          loader.style.display = "none";
+          paidBtn.style.display = "block";
+          window.location.href = upiLink;
+        }, 800);
+      });
+
+      // Finalization flow
+      paidBtn.addEventListener("click", async () => {
+        loader.querySelector("span").textContent = "Queueing your print job...";
+        loader.style.display = "flex";
+
+        try {
+          const res = await fetch(`/finalize_job/${shop_id}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              user_token,
+              print_config,
+              amount
+            })
+          });
+
+          const result = await res.json();
+          if (result.success) {
+            loader.querySelector("span").textContent = "Redirecting to status page...";
+            setTimeout(() => {
+              window.location.href = `/job_status/${result.job_id}`;
+            }, 1200);
+          } else {
+            alert("Something went wrong while creating your job!");
+            loader.style.display = "none";
+          }
+        } catch (err) {
+          console.error(err);
+          alert("Server error while queueing your job!");
+          loader.style.display = "none";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

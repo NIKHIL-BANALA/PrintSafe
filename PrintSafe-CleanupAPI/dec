@@ -1,0 +1,9 @@
+Invoke-RestMethod `
+  -Uri http://127.0.0.1:5000/api/cleanup_batch `
+  -Method POST `
+  -ContentType "application/json" `
+  -Body '{
+    "shop_id": "NK123",
+    "user_token": "d716006c-1dc5-4b9b-8537-20cf898af673",
+    "status": "completed"
+  }'
